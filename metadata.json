@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix BriefReady",
+  "description": "Zero-Assumption Project Brief Engine that transforms real pasted client requests into evidence-backed briefs, deliverables checklists, and prioritized clarification messages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,288 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVES ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'name',
+          'email',
+          'authProvider',
+          'emailVerified',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'name',
+          'email',
+          'mobileNumber',
+          'authProvider',
+          'emailVerified',
+          'themePreference',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidString(data.name, 1, 120)
+        && isValidString(data.email, 3, 254)
+        && (!('mobileNumber' in data) || isValidString(data.mobileNumber, 0, 30))
+        && (data.authProvider == 'google' || data.authProvider == 'otp')
+        && data.emailVerified is bool
+        && (!('themePreference' in data) || data.themePreference == 'light' || data.themePreference == 'dark')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectBrief(data, projectId) {
+      return data.keys().hasAll([
+          'projectId',
+          'userId',
+          'projectName',
+          'originalClientRequest',
+          'version',
+          'readinessScore',
+          'ambiguityScore',
+          'confirmedCount',
+          'unclearCount',
+          'missingCount',
+          'status',
+          'sessionData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId',
+          'userId',
+          'projectName',
+          'originalClientRequest',
+          'clientName',
+          'clientEmail',
+          'version',
+          'readinessScore',
+          'ambiguityScore',
+          'confirmedCount',
+          'unclearCount',
+          'missingCount',
+          'status',
+          'sessionData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidString(data.projectName, 1, 200)
+        && isValidString(data.originalClientRequest, 1, 20000)
+        && (!('clientName' in data) || isValidString(data.clientName, 0, 120))
+        && (!('clientEmail' in data) || isValidString(data.clientEmail, 0, 254))
+        && data.version is int
+        && data.version >= 1
+        && data.version <= 1000
+        && data.readinessScore is number
+        && data.readinessScore >= 0
+        && data.readinessScore <= 100
+        && data.ambiguityScore is number
+        && data.ambiguityScore >= 0
+        && data.ambiguityScore <= 100
+        && data.confirmedCount is int
+        && data.confirmedCount >= 0
+        && data.unclearCount is int
+        && data.unclearCount >= 0
+        && data.missingCount is int
+        && data.missingCount >= 0
+        && (data.status == 'high_risk' || data.status == 'partial' || data.status == 'ready')
+        && data.sessionData is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectVersion(data, projectId, versionId) {
+      return data.keys().hasAll([
+          'versionId',
+          'projectId',
+          'userId',
+          'version',
+          'replyText',
+          'readinessScore',
+          'ambiguityScore',
+          'snapshot',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'versionId',
+          'projectId',
+          'userId',
+          'version',
+          'replyText',
+          'readinessScore',
+          'ambiguityScore',
+          'snapshot',
+          'createdAt'
+        ])
+        && isValidId(data.versionId)
+        && data.versionId == versionId
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.version is int
+        && data.version >= 1
+        && data.version <= 1000
+        && isValidString(data.replyText, 0, 20000)
+        && data.readinessScore is number
+        && data.readinessScore >= 0
+        && data.readinessScore <= 100
+        && data.ambiguityScore is number
+        && data.ambiguityScore >= 0
+        && data.ambiguityScore <= 100
+        && data.snapshot is map
+        && data.createdAt is timestamp;
+    }
+
+    // ==================== CONNECTION TEST DOC ====================
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // ==================== USER PROFILES (PII ISOLATED TO OWNER) ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobileNumber', 'themePreference', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['themePreference', 'updatedAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    // ==================== USER-SCOPED PROJECT BRIEFS ====================
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId)
+        && isVerifiedUser()
+        && (resource == null || existing().userId == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && existing().userId == request.auth.uid;
+
+      allow create: if isValidId(projectId)
+        && isVerifiedUser()
+        && isValidProjectBrief(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(projectId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid
+        && isValidProjectBrief(incoming(), projectId)
+        && incoming().projectId == existing().projectId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Rename project
+          incoming().diff(existing()).affectedKeys().hasOnly(['projectName', 'updatedAt'])
+          // Action: Update client contact
+          || incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'clientEmail', 'sessionData', 'updatedAt'])
+          // Action: Inline edit brief/audit/checklist/questions or version update
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'projectName',
+            'clientName',
+            'clientEmail',
+            'version',
+            'readinessScore',
+            'ambiguityScore',
+            'confirmedCount',
+            'unclearCount',
+            'missingCount',
+            'status',
+            'sessionData',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(projectId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid;
+
+      // ==================== VERSION HISTORY SUBCOLLECTION ====================
+      match /versions/{versionId} {
+        allow get: if isValidId(projectId)
+          && isValidId(versionId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid;
+
+        allow list: if isValidId(projectId)
+          && isVerifiedUser()
+          && existing().userId == request.auth.uid
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid;
+
+        allow create: if isValidId(projectId)
+          && isValidId(versionId)
+          && isVerifiedUser()
+          && isValidProjectVersion(incoming(), projectId, versionId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

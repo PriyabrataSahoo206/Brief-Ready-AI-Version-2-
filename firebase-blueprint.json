@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated BriefReady freelancer profile and contact settings, strictly accessible only by the owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the freelancer."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email address."
+        },
+        "mobileNumber": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional verified E.164 mobile number."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "otp"],
+          "description": "Authentication provider used for account creation."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether the email address has been verified."
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "Preferred UI theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["userId", "name", "email", "authProvider", "emailVerified", "createdAt", "updatedAt"]
+    },
+    "ProjectBrief": {
+      "title": "ProjectBrief",
+      "description": "User-scoped analyzed project brief with zero-assumption evidence audit, ML transparency metrics, and editable sections.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique project identifier."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching Firebase Auth UID."
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Editable project title."
+        },
+        "originalClientRequest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "Verbatim original client message."
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional client contact name."
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Optional client contact email."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Current brief revision number (>= 1)."
+        },
+        "readinessScore": {
+          "type": "number",
+          "description": "Project completeness readiness score (0-100)."
+        },
+        "ambiguityScore": {
+          "type": "number",
+          "description": "ML ambiguity score (0-100)."
+        },
+        "confirmedCount": {
+          "type": "integer",
+          "description": "Count of CONFIRMED audit items."
+        },
+        "unclearCount": {
+          "type": "integer",
+          "description": "Count of UNCLEAR audit items."
+        },
+        "missingCount": {
+          "type": "integer",
+          "description": "Count of MISSING audit items."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["high_risk", "partial", "ready"],
+          "description": "Derived readiness risk tier."
+        },
+        "sessionData": {
+          "type": "object",
+          "description": "Native Firestore map storing structured audit items, brief sections, checklist, questions, ML analysis, and version history."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "projectId",
+        "userId",
+        "projectName",
+        "originalClientRequest",
+        "version",
+        "readinessScore",
+        "ambiguityScore",
+        "confirmedCount",
+        "unclearCount",
+        "missingCount",
+        "status",
+        "sessionData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Immutable version snapshot for a project brief revision (v1, v2, etc.).",
+      "type": "object",
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "replyText": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "readinessScore": {
+          "type": "number"
+        },
+        "ambiguityScore": {
+          "type": "number"
+        },
+        "snapshot": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "versionId",
+        "projectId",
+        "userId",
+        "version",
+        "replyText",
+        "readinessScore",
+        "ambiguityScore",
+        "snapshot",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and PII document."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectBrief" },
+      "description": "User-owned analyzed project brief documents."
+    },
+    "/projects/{projectId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ProjectVersion" },
+      "description": "Subcollection storing immutable v1, v2+ snapshots for a project."
+    }
+  }
+}
